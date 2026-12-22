@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+    <!-- Head Tag -->
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>WebGPU: Volumetric Fire</title>
+        <style>
+            #container { position: relative; display: inline-block; }
+            #hud {
+                position: absolute; left: 10px; top: 10px; margin: 0;
+                color: #e8c9a0; font: 12px/1.4 Consolas, monospace;
+                pointer-events: none; /* let mouse drag reach the canvas */
+            }
+        </style>
+    </head>
+    <!-- Body Tag -->
+    <body onload="main()">
+        <div id="container">
+            <canvas id="AMC" width="800" height="600">
+                Your Browser Doesn't Support HTML : 5 Canvas!.
+            </canvas>
+            <!-- Fire parameter overlay, filled by updateHud() -->
+            <pre id="hud"></pre>
+        </div>
+        <!-- Script -->
+        <script src="../../__mathLib/gl-matrix-min.js"></script>
+        <script src="Fire.js"></script>
+        <script src="PostProcess.js"></script>
+        <script src="Canvas.js"></script>
+    </body>
+</html>
