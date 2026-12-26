@@ -6,9 +6,9 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>WebGPU: Volumetric Fire</title>
         <style>
-            #container { position: relative; display: inline-block; }
-            #AMC { display: block; }
-            #hud {
+            #container_vf { position: relative; display: inline-block; }
+            #AMC_vf { display: block; }
+            #hud_vf {
                 position: absolute; left: 10px; top: 10px; margin: 0;
                 color: #e8c9a0; font: 12px/1.4 Consolas, monospace;
                 pointer-events: none; /* let mouse drag reach the canvas */
@@ -16,13 +16,13 @@
         </style>
     </head>
     <!-- Body Tag -->
-    <body onload="main()">
-        <div id="container">
-            <canvas id="AMC" width="800" height="600">
+    <body onload="main_vf()">
+        <div id="container_vf">
+            <canvas id="AMC_vf" width="800" height="600">
                 Your Browser Doesn't Support HTML : 5 Canvas!.
             </canvas>
-            <!-- Fire parameter overlay, filled by updateHud() -->
-            <pre id="hud"></pre>
+            <!-- Fire parameter overlay, filled by updateHud_vf() -->
+            <pre id="hud_vf"></pre>
         </div>
         <!-- Script -->
         <script src="../../../__mathLib/gl-matrix-min.js"></script>

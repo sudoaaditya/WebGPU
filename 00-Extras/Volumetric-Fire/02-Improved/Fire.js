@@ -1,5 +1,5 @@
 // =====================================================================================
-// FireSystem: realistic volumetric fire for WebGPU (reusable module)
+// FireSystem_vf: realistic volumetric fire for WebGPU (reusable module)
 //
 //  - Flames : ray marched procedural volume ("Real-Time Procedural Volumetric Fire",
 //             Alfred et al.) with blackbody colouring and HDR emission
@@ -12,31 +12,31 @@
 // follow the leaning flame, so no samples are spent on the empty space around it.
 //
 // Host usage (see Canvas.js):
-//   fireSystem = new FireSystem(device, { colorFormat: "rgba16float", depthFormat: "depth32float" });
-//   fireSystem.initialize();
-//   fireSystem.addFire({ position: [x, y, z], radius, height, intensity });
-//   on resize   : fireSystem.setDepthTexture(depthTexture);    // needs TEXTURE_BINDING usage
-//   every frame : fireSystem.update(time, viewMatrix, projectionMatrix);
+//   fireSystem_vf = new FireSystem_vf(device, { colorFormat: "rgba16float", depthFormat: "depth32float" });
+//   fireSystem_vf.initialize();
+//   fireSystem_vf.addFire({ position: [x, y, z], radius, height, intensity });
+//   on resize   : fireSystem_vf.setDepthTexture(depthTexture);    // needs TEXTURE_BINDING usage
+//   every frame : fireSystem_vf.update(time, viewMatrix, projectionMatrix);
 //                 ...opaque pass (writes depth)...
-//                 fireSystem.draw(renderPassEncoder);           // pass with depthReadOnly: true
-//   lighting    : fireSystem.getLights() -> [{ position: [x,y,z], color: [r,g,b] }]
+//                 fireSystem_vf.draw(renderPassEncoder);           // pass with depthReadOnly: true
+//   lighting    : fireSystem_vf.getLights() -> [{ position: [x,y,z], color: [r,g,b] }]
 //
 // Colour target must be HDR (e.g. rgba16float): emission goes well above 1.0 for bloom.
 // =====================================================================================
 
-const FIRE_MAX_FIRES = 8;
-const FIRE_SLABS = 3;                                   // tight bounding boxes per fire
-const FIRE_HEADER_FLOATS = 36;
-const FIRE_INSTANCE_FLOATS = 8 + FIRE_SLABS * 8;
-const FIRE_SCENE_FLOATS = FIRE_HEADER_FLOATS + FIRE_MAX_FIRES * FIRE_INSTANCE_FLOATS; // must match FireScene in WGSL
-const FIRE_NOISE_SIZE = 64;                             // 3D noise texture resolution
+const FIRE_MAX_FIRES_vf = 8;
+const FIRE_SLABS_vf = 3;                                   // tight bounding boxes per fire
+const FIRE_HEADER_FLOATS_vf = 36;
+const FIRE_INSTANCE_FLOATS_vf = 8 + FIRE_SLABS_vf * 8;
+const FIRE_SCENE_FLOATS_vf = FIRE_HEADER_FLOATS_vf + FIRE_MAX_FIRES_vf * FIRE_INSTANCE_FLOATS_vf; // must match FireScene in WGSL
+const FIRE_NOISE_SIZE_vf = 64;                             // 3D noise texture resolution
 
 // Shared WGSL: scene uniform and depth helpers
-const FIRE_COMMON_WGSL = `
+const FIRE_COMMON_WGSL_vf = `
     struct FireInstance {
         base: vec4<f32>,        // xyz = centre of the fire on the ground, w = flame radius
         dims: vec4<f32>,        // x = flame height, y = unused, z = intensity (incl. flicker), w = seed
-        slabs: array<array<vec4<f32>, 2>, ${FIRE_SLABS}>, // world space min / max of each slab
+        slabs: array<array<vec4<f32>, 2>, ${FIRE_SLABS_vf}>, // world space min / max of each slab
     };
 
     struct FireScene {
@@ -46,7 +46,7 @@ const FIRE_COMMON_WGSL = `
         params0: vec4<f32>,     // magnitude, riseSpeed, unused, steps
         params1: vec4<f32>,     // intensity, unused, fireCount, unused
         screen: vec4<f32>,      // xy = resolution in pixels
-        fires: array<FireInstance, ${FIRE_MAX_FIRES}>,
+        fires: array<FireInstance, ${FIRE_MAX_FIRES_vf}>,
     };
 
     @group(0) @binding(0) var<uniform> scene: FireScene;
@@ -66,10 +66,10 @@ const FIRE_COMMON_WGSL = `
 `;
 
 // Generates a tileable 3D noise texture: 4 octaves of periodic Perlin noise, one per channel
-const FIRE_NOISE_WGSL = `
+const FIRE_NOISE_WGSL_vf = `
     @group(0) @binding(0) var noiseOut: texture_storage_3d<rgba8unorm, write>;
 
-    const SIZE: u32 = ${FIRE_NOISE_SIZE}u;
+    const SIZE: u32 = ${FIRE_NOISE_SIZE_vf}u;
 
     fn pcg3d(v0: vec3<u32>) -> vec3<u32> {
         var v = v0 * 1664525u + 1013904223u;
@@ -129,7 +129,7 @@ const FIRE_NOISE_WGSL = `
 `;
 
 // Flames: every fire marched together, front to back, in one full screen pass
-const FIRE_VOLUME_WGSL = FIRE_COMMON_WGSL + `
+const FIRE_VOLUME_WGSL_vf = FIRE_COMMON_WGSL_vf + `
     @group(0) @binding(1) var noiseTex: texture_3d<f32>;
     @group(0) @binding(2) var noiseSampler: sampler;
     @group(0) @binding(3) var sceneDepth: texture_depth_2d;
@@ -220,7 +220,7 @@ const FIRE_VOLUME_WGSL = FIRE_COMMON_WGSL + `
     // distance range [x, y] where the ray is inside a fire's slabs; empty when x >= y
     fn intersectFire(index: u32, rayOrigin: vec3<f32>, invDir: vec3<f32>) -> vec2<f32> {
         var range = vec2<f32>(1e9, -1e9);
-        for(var s = 0u; s < ${FIRE_SLABS}u; s++) {
+        for(var s = 0u; s < ${FIRE_SLABS_vf}u; s++) {
             let t0 = (scene.fires[index].slabs[s][0].xyz - rayOrigin) * invDir;
             let t1 = (scene.fires[index].slabs[s][1].xyz - rayOrigin) * invDir;
             let tMin = min(t0, t1);
@@ -250,7 +250,7 @@ const FIRE_VOLUME_WGSL = FIRE_COMMON_WGSL + `
         }
 
         let fireCount = u32(scene.params1.z);
-        var ranges: array<vec2<f32>, ${FIRE_MAX_FIRES}>;
+        var ranges: array<vec2<f32>, ${FIRE_MAX_FIRES_vf}>;
         var minRadius = 1e9;
         for(var i = 0u; i < fireCount; i++) {
             var range = intersectFire(i, rayOrigin, invDir);
@@ -291,7 +291,7 @@ const FIRE_VOLUME_WGSL = FIRE_COMMON_WGSL + `
         var color = vec3<f32>(0.0);
         var transmittance = 1.0;
         t = -1.0;
-        let iterations = i32(maxSteps) + ${FIRE_MAX_FIRES};
+        let iterations = i32(maxSteps) + ${FIRE_MAX_FIRES_vf};
         for(var step = 0; step < iterations; step++) {
             // inside any fire? otherwise jump to the next one
             var inside = false;
@@ -347,7 +347,7 @@ const FIRE_VOLUME_WGSL = FIRE_COMMON_WGSL + `
     }
 `;
 
-class FireSystem {
+class FireSystem_vf {
 
     static DEFAULTS = {
         magnitude: 1.5,                 // turbulence strength: how wild the flames are
@@ -363,16 +363,16 @@ class FireSystem {
         this.colorFormat = _options.colorFormat || "rgba16float";
         this.depthFormat = _options.depthFormat || "depth32float";
 
-        this.params = { ...FireSystem.DEFAULTS };
+        this.params = { ...FireSystem_vf.DEFAULTS };
         this.fires = [];
-        this.sceneData = new Float32Array(FIRE_SCENE_FLOATS);
+        this.sceneData = new Float32Array(FIRE_SCENE_FLOATS_vf);
         this.depthTexture = null;
     }
 
     // Add a fire: position = centre of its base on the ground
     addFire({ position, radius = 1.0, height = 3.0, intensity = 1.0 }) {
-        if(this.fires.length >= FIRE_MAX_FIRES) {
-            console.warn("FireSystem: maximum of", FIRE_MAX_FIRES, "fires reached");
+        if(this.fires.length >= FIRE_MAX_FIRES_vf) {
+            console.warn("FireSystem: maximum of", FIRE_MAX_FIRES_vf, "fires reached");
             return null;
         }
         const fire = {
@@ -398,7 +398,7 @@ class FireSystem {
 
         // 3D noise texture, filled once by a compute shader //! GPUTexture
         this.noiseTexture = device.createTexture({
-            size: [FIRE_NOISE_SIZE, FIRE_NOISE_SIZE, FIRE_NOISE_SIZE],
+            size: [FIRE_NOISE_SIZE_vf, FIRE_NOISE_SIZE_vf, FIRE_NOISE_SIZE_vf],
             dimension: "3d",
             format: "rgba8unorm",
             usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
@@ -415,7 +415,7 @@ class FireSystem {
 
         const pipeline = device.createComputePipeline({
             layout: "auto",
-            compute: { module: device.createShaderModule({ code: FIRE_NOISE_WGSL }), entryPoint: "main" },
+            compute: { module: device.createShaderModule({ code: FIRE_NOISE_WGSL_vf }), entryPoint: "main" },
         });
 
         const bindGroup = device.createBindGroup({
@@ -427,7 +427,7 @@ class FireSystem {
         const computePass = commandEncoder.beginComputePass();
         computePass.setPipeline(pipeline);
         computePass.setBindGroup(0, bindGroup);
-        const groups = Math.ceil(FIRE_NOISE_SIZE / 4);
+        const groups = Math.ceil(FIRE_NOISE_SIZE_vf / 4);
         computePass.dispatchWorkgroups(groups, groups, groups);
         computePass.end();
         device.queue.submit([commandEncoder.finish()]);
@@ -437,7 +437,7 @@ class FireSystem {
 
     createSceneBuffer() {
         this.sceneBuffer = this.device.createBuffer({
-            size: FIRE_SCENE_FLOATS * 4,
+            size: FIRE_SCENE_FLOATS_vf * 4,
             usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
         });
     }
@@ -445,7 +445,7 @@ class FireSystem {
     createPipelines() {
         const device = this.device;
 
-        const volumeModule = device.createShaderModule({ code: FIRE_VOLUME_WGSL });
+        const volumeModule = device.createShaderModule({ code: FIRE_VOLUME_WGSL_vf });
         this.volumePipeline = device.createRenderPipeline({
             layout: "auto",
             vertex: { module: volumeModule, entryPoint: "vs_main" },
@@ -522,7 +522,7 @@ class FireSystem {
             const f = 0.5 * Math.sin(time * 7.3 + s) + 0.3 * Math.sin(time * 13.1 + s * 2.1) + 0.2 * Math.sin(time * 23.7 + s * 3.7);
             fire.flicker = 0.82 + 0.18 * f;
 
-            const o = FIRE_HEADER_FLOATS + i * FIRE_INSTANCE_FLOATS;
+            const o = FIRE_HEADER_FLOATS_vf + i * FIRE_INSTANCE_FLOATS_vf;
             data.set([...fire.position, fire.radius], o);
             data.set([fire.height, 0, fire.intensity * (0.92 + 0.08 * f), fire.seed], o + 4);
             this.computeSlabs(fire, wind, data, o + 8);
@@ -552,9 +552,9 @@ class FireSystem {
         const lean = (w, h) => w * 0.35 * h * h * H;
         const reach = (h) => R * (1.0 + 0.35 * h); // 0.35 = widest sway
 
-        for(let s = 0; s < FIRE_SLABS; s++) {
-            const h0 = s / FIRE_SLABS;
-            const h1 = (s + 1) / FIRE_SLABS;
+        for(let s = 0; s < FIRE_SLABS_vf; s++) {
+            const h0 = s / FIRE_SLABS_vf;
+            const h1 = (s + 1) / FIRE_SLABS_vf;
             const lo = (axis) => p[axis] + Math.min(lean(wind[axis], h0) - reach(h0), lean(wind[axis], h1) - reach(h1));
             const hi = (axis) => p[axis] + Math.max(lean(wind[axis], h0) + reach(h0), lean(wind[axis], h1) + reach(h1));
 

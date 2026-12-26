@@ -1,21 +1,21 @@
 // =====================================================================================
-// HDRPostProcess: HDR scene target + bloom + filmic tone mapping (reusable module)
+// HDRPostProcess_vf: HDR scene target + bloom + filmic tone mapping (reusable module)
 //
 //  scene (rgba16float) -> bright pass (half res) -> downsample chain -> upsample chain,
 //                         adding every level: tight glow + wide haze
 //                      -> composite: bloom, exposure, ACES, night grade, vignette, dither
 //
 // Host usage (see Canvas.js):
-//   postProcess = new HDRPostProcess(device, canvasFormat);
-//   on resize   : postProcess.resize(width, height);
-//   every frame : render the scene into postProcess.sceneView (format HDR_FORMAT)
-//                 postProcess.render(commandEncoder, context.getCurrentTexture().createView());
+//   postProcess_vf = new HDRPostProcess_vf(device, canvasFormat_vf);
+//   on resize   : postProcess_vf.resize(width, height);
+//   every frame : render the scene into postProcess_vf.sceneView (format HDR_FORMAT_vf)
+//                 postProcess_vf.render(commandEncoder, context.getCurrentTexture().createView());
 // =====================================================================================
 
-const HDR_FORMAT = "rgba16float";
-const BLOOM_LEVELS = 6;                                 // half res down to 1/64: more levels = wider haze
+const HDR_FORMAT_vf = "rgba16float";
+const BLOOM_LEVELS_vf = 6;                                 // half res down to 1/64: more levels = wider haze
 
-const POST_FULLSCREEN_WGSL = `
+const POST_FULLSCREEN_WGSL_vf = `
     struct VertexOutput {
         @builtin(position) position: vec4<f32>,
         @location(0) uv: vec2<f32>,
@@ -38,7 +38,7 @@ const POST_FULLSCREEN_WGSL = `
 `;
 
 // keep only the bright parts (flames), downsampled to half resolution
-const POST_BRIGHT_WGSL = POST_FULLSCREEN_WGSL + `
+const POST_BRIGHT_WGSL_vf = POST_FULLSCREEN_WGSL_vf + `
     @group(0) @binding(0) var sourceTexture: texture_2d<f32>;
     @group(0) @binding(1) var linearSampler: sampler;
     @group(0) @binding(2) var<uniform> post: PostUniforms;
@@ -58,7 +58,7 @@ const POST_BRIGHT_WGSL = POST_FULLSCREEN_WGSL + `
 `;
 
 // halve the resolution: 4 bilinear taps = 16 texel average
-const POST_DOWN_WGSL = POST_FULLSCREEN_WGSL + `
+const POST_DOWN_WGSL_vf = POST_FULLSCREEN_WGSL_vf + `
     @group(0) @binding(0) var sourceTexture: texture_2d<f32>;
     @group(0) @binding(1) var linearSampler: sampler;
 
@@ -73,7 +73,7 @@ const POST_DOWN_WGSL = POST_FULLSCREEN_WGSL + `
 `;
 
 // double the resolution with a 3x3 tent filter, added onto the next larger level
-const POST_UP_WGSL = POST_FULLSCREEN_WGSL + `
+const POST_UP_WGSL_vf = POST_FULLSCREEN_WGSL_vf + `
     @group(0) @binding(0) var sourceTexture: texture_2d<f32>;
     @group(0) @binding(1) var linearSampler: sampler;
 
@@ -90,7 +90,7 @@ const POST_UP_WGSL = POST_FULLSCREEN_WGSL + `
     }
 `;
 
-const POST_COMPOSITE_WGSL = POST_FULLSCREEN_WGSL + `
+const POST_COMPOSITE_WGSL_vf = POST_FULLSCREEN_WGSL_vf + `
     @group(0) @binding(0) var sceneTexture: texture_2d<f32>;
     @group(0) @binding(1) var linearSampler: sampler;
     @group(0) @binding(2) var bloomTexture: texture_2d<f32>;
@@ -111,7 +111,7 @@ const POST_COMPOSITE_WGSL = POST_FULLSCREEN_WGSL + `
         var c = textureSample(sceneTexture, linearSampler, input.uv).rgb;
         let bloom = textureSample(bloomTexture, linearSampler, input.uv).rgb;
         if(post.params1.x > 0.5) {
-            c += bloom * post.params0.y / ${BLOOM_LEVELS}.0; // bloom is the sum of all levels
+            c += bloom * post.params0.y / ${BLOOM_LEVELS_vf}.0; // bloom is the sum of all levels
         }
 
         c = aces(c * post.params0.x);
@@ -136,7 +136,7 @@ const POST_COMPOSITE_WGSL = POST_FULLSCREEN_WGSL + `
     }
 `;
 
-class HDRPostProcess {
+class HDRPostProcess_vf {
 
     static DEFAULTS = {
         exposure: 1.0,
@@ -148,7 +148,7 @@ class HDRPostProcess {
 
     constructor(_device, _canvasFormat) {
         this.device = _device;
-        this.params = { ...HDRPostProcess.DEFAULTS };
+        this.params = { ...HDRPostProcess_vf.DEFAULTS };
         this.postData = new Float32Array(8);
 
         const device = _device;
@@ -172,13 +172,13 @@ class HDRPostProcess {
             });
         };
 
-        this.brightPipeline = createPipeline(POST_BRIGHT_WGSL, HDR_FORMAT);
-        this.downPipeline = createPipeline(POST_DOWN_WGSL, HDR_FORMAT);
-        this.upPipeline = createPipeline(POST_UP_WGSL, HDR_FORMAT, {
+        this.brightPipeline = createPipeline(POST_BRIGHT_WGSL_vf, HDR_FORMAT_vf);
+        this.downPipeline = createPipeline(POST_DOWN_WGSL_vf, HDR_FORMAT_vf);
+        this.upPipeline = createPipeline(POST_UP_WGSL_vf, HDR_FORMAT_vf, {
             color: { srcFactor: "one", dstFactor: "one", operation: "add" },
             alpha: { srcFactor: "one", dstFactor: "one", operation: "add" },
         });
-        this.compositePipeline = createPipeline(POST_COMPOSITE_WGSL, _canvasFormat);
+        this.compositePipeline = createPipeline(POST_COMPOSITE_WGSL_vf, _canvasFormat);
 
         console.log("HDRPostProcess: Pipelines Created Successfully!!..");
     }
@@ -191,12 +191,12 @@ class HDRPostProcess {
 
         const createTarget = (w, h) => device.createTexture({
             size: [Math.max(1, w), Math.max(1, h)],
-            format: HDR_FORMAT,
+            format: HDR_FORMAT_vf,
             usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
         });
 
         this.sceneTexture = createTarget(width, height);
-        this.bloomTextures = Array.from({ length: BLOOM_LEVELS }, (_, i) =>
+        this.bloomTextures = Array.from({ length: BLOOM_LEVELS_vf }, (_, i) =>
             createTarget(Math.floor(width / 2 ** (i + 1)), Math.floor(height / 2 ** (i + 1))));
 
         this.sceneView = this.sceneTexture.createView();
@@ -232,10 +232,10 @@ class HDRPostProcess {
 
         if(p.bloom) {
             fullscreenPass(this.bloomViews[0], this.brightPipeline, this.brightBindGroup);
-            for(let i = 1; i < BLOOM_LEVELS; i++) {
+            for(let i = 1; i < BLOOM_LEVELS_vf; i++) {
                 fullscreenPass(this.bloomViews[i], this.downPipeline, this.downBindGroups[i - 1]);
             }
-            for(let i = BLOOM_LEVELS - 1; i > 0; i--) {
+            for(let i = BLOOM_LEVELS_vf - 1; i > 0; i--) {
                 fullscreenPass(this.bloomViews[i - 1], this.upPipeline, this.upBindGroups[i], "load");
             }
         }

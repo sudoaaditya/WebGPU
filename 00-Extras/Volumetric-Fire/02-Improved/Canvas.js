@@ -1,99 +1,99 @@
 // Global Vartiables
-var canvas = null;
-var bFullScreen = false;
-var canvasOriginalWidth;
-var canvasOriginalHeight;
+var canvas_vf = null;
+var bFullScreen_vf = false;
+var canvasOriginalWidth_vf;
+var canvasOriginalHeight_vf;
 
 //WebGPU related
-let device = null;
-let context = null;
-let queue = null;
-let canvasFormat = null;
-let animationFrameId = null;
-let perspectiveProjectionMatrix = null;
-let depthTexture = null;
-let depthTextureView = null;
+let device_vf = null;
+let context_vf = null;
+let queue_vf = null;
+let canvasFormat_vf = null;
+let animationFrameId_vf = null;
+let perspectiveProjectionMatrix_vf = null;
+let depthTexture_vf = null;
+let depthTextureView_vf = null;
 
 // Fire + Post Processing modules (Fire.js, PostProcess.js)
-let fireSystem = null;
-let postProcess = null;
+let fireSystem_vf = null;
+let postProcess_vf = null;
 
 // Night sky / fog colour (HDR, linear)
-const SKY_COLOR = { r: 0.010, g: 0.012, b: 0.020, a: 1.0 };
+const SKY_COLOR_vf = { r: 0.010, g: 0.012, b: 0.020, a: 1.0 };
 
 // Ground: stand-in for the host scene (the 1917 town), lit by the fires
-let buffer_groundPosition = null;
-let renderPipeline_ground = null;
-let buffer_groundUniform = null;
-let bindingGroup_groundUniform = null;
+let buffer_groundPosition_vf = null;
+let renderPipeline_ground_vf = null;
+let buffer_groundUniform_vf = null;
+let bindingGroup_groundUniform_vf = null;
 
 // Ground uniform data (must match GroundUniforms struct in WGSL, 336 bytes)
 // [0..15]   viewProjMatrix
 // [16..19]  cameraPos   (xyz, w = light count)
 // [20..51]  lightPos    (8 x vec4)
 // [52..83]  lightColor  (8 x vec4)
-const MAX_LIGHTS = 8;
-const GROUND_UNIFORM_FLOATS = 20 + MAX_LIGHTS * 8;
-const groundUniformData = new Float32Array(GROUND_UNIFORM_FLOATS);
-const GROUND_HALF_SIZE = 200.0;                  // edge stays hidden in the fog at every zoom
+const MAX_LIGHTS_vf = 8;
+const GROUND_UNIFORM_FLOATS_vf = 20 + MAX_LIGHTS_vf * 8;
+const groundUniformData_vf = new Float32Array(GROUND_UNIFORM_FLOATS_vf);
+const GROUND_HALF_SIZE_vf = 200.0;                  // edge stays hidden in the fog at every zoom
 
 // Orbit Camera (mouse drag to rotate, wheel to zoom)
-const CAMERA_DEFAULTS = { yaw: -25.0, pitch: 10.0, distance: 26.0, target: [0.0, 4.0, 0.0] };
-const CAMERA_MIN_HEIGHT = 0.5;
-let cameraYaw = CAMERA_DEFAULTS.yaw;            // degrees
-let cameraPitch = CAMERA_DEFAULTS.pitch;        // degrees, see clampCamera()
-let cameraDistance = CAMERA_DEFAULTS.distance;
-let bMouseDragging = false;
-let lastMouseX = 0;
-let lastMouseY = 0;
+const CAMERA_DEFAULTS_vf = { yaw: -25.0, pitch: 10.0, distance: 26.0, target: [0.0, 4.0, 0.0] };
+const CAMERA_MIN_HEIGHT_vf = 0.5;
+let cameraYaw_vf = CAMERA_DEFAULTS_vf.yaw;            // degrees
+let cameraPitch_vf = CAMERA_DEFAULTS_vf.pitch;        // degrees, see clampCamera_vf()
+let cameraDistance_vf = CAMERA_DEFAULTS_vf.distance;
+let bMouseDragging_vf = false;
+let lastMouseX_vf = 0;
+let lastMouseY_vf = 0;
 
 // Animation
-let elapsedTime = 0.0;                          // seconds since start
-const startTime = performance.now();
+let elapsedTime_vf = 0.0;                          // seconds since start
+const startTime_vf = performance.now();
 
 // Animation related
-//requestAnimationFrame for rendering!.
-var requestAnimationFrame = window.requestAnimationFrame || window.webkitRequestAnimationFrame ||
+//requestAnimationFrame_vf for rendering!.
+var requestAnimationFrame_vf = window.requestAnimationFrame || window.webkitRequestAnimationFrame ||
                             window.msRequestAnimationFrame || window.mozRequestAnimationFrame ||
                             window.oRequestAnimationFrame || null;
 
 // TO Cancel rendering if needed in bacground processsing!
-var cancelAnimationFrame = window.cancelAnimationFrame || window.webkitCancelAnimationFrame ||
+var cancelAnimationFrame_vf = window.cancelAnimationFrame || window.webkitCancelAnimationFrame ||
                             window.webkitCancelRequestAnimationFrame || window.mozCancelAnimationFrame ||
                             window.mozCancelRequestAnimationFrame || window.oCancelRequestAnimationFrame ||
                             window.oCancelAnimationFrame || window.CancelRequestAnimationFrame ||
                             window.msCancelAnimationFrame || null;
 
 // Onload function
-const main = async () => {
+const main_vf = async () => {
 
     console.log("WebGPU Volumetric Fire!!..");
     //get canvas element
-    canvas = document.getElementById("AMC");
-    if(!canvas){
+    canvas_vf = document.getElementById("AMC_vf");
+    if(!canvas_vf){
         console.log("Failed to Obtain Canvas!");
     }
     else {
         console.log("Canvas Obtained Successfully!!..");
     }
 
-    canvasOriginalWidth = canvas.width;
-    canvasOriginalHeight = canvas.height;
+    canvasOriginalWidth_vf = canvas_vf.width;
+    canvasOriginalHeight_vf = canvas_vf.height;
 
     //Register Event Handler Callback to the window!.
-    window.addEventListener("keydown", onKeyDown, false);
-    window.addEventListener("click", onMouseClick, false);
-    window.addEventListener("resize", resize, false);
+    window.addEventListener("keydown", onKeyDown_vf, false);
+    window.addEventListener("click", onMouseClick_vf, false);
+    window.addEventListener("resize", resize_vf, false);
 
     // Orbit Camera
-    canvas.addEventListener("mousedown", onMouseDown, false);
-    window.addEventListener("mousemove", onMouseMove, false);
-    window.addEventListener("mouseup", onMouseUp, false);
-    canvas.addEventListener("wheel", onMouseWheel, { passive: false });
+    canvas_vf.addEventListener("mousedown", onMouseDown_vf, false);
+    window.addEventListener("mousemove", onMouseMove_vf, false);
+    window.addEventListener("mouseup", onMouseUp_vf, false);
+    canvas_vf.addEventListener("wheel", onMouseWheel_vf, { passive: false });
 
     // Best practice for WebGPU during fullscreen
-    document.addEventListener("fullscreenchange", onFullScreenChange, false);
-    document.addEventListener("webkitfullscreenchange", onFullScreenChange, false);
+    document.addEventListener("fullscreenchange", onFullScreenChange_vf, false);
+    document.addEventListener("webkitfullscreenchange", onFullScreenChange_vf, false);
 
     // Initialize WebGPU
     // Get GPU Interface
@@ -117,8 +117,8 @@ const main = async () => {
     }
 
     // Get GPUDevice object from GPUAdapter object
-    device = await adapter.requestDevice();
-    if(!device){
+    device_vf = await adapter.requestDevice();
+    if(!device_vf){
         console.log("Failed to get GPU Device!");
         throw Error("Failed to get GPU Device!");
     }
@@ -128,48 +128,48 @@ const main = async () => {
 
     // as browsers can be on mobile devices device may get lost maybe due to reset, switch, switchoff, disconnect, ect.
     // in such cases, we may not have capturable error, so register one generic handler for uncaptured error with device
-    device.addEventListener("uncapturederror", onUnCapturedError);
-    device.lost.then(onDeviceLost);
+    device_vf.addEventListener("uncapturederror", onUnCapturedError_vf);
+    device_vf.lost.then(onDeviceLost_vf);
 
     // Call Stub Functions
-    await initialize();
+    await initialize_vf();
 
-    resize();
-    updateHud();
-    display();
+    resize_vf();
+    updateHud_vf();
+    display_vf();
 }
 
 // Functions
-const onUnCapturedError = (event) => {
+const onUnCapturedError_vf = (event) => {
     // Code
     console.log("Uncaptured Error Occured:", event.error.message);
 }
 
-const onDeviceLost = (info) => {
+const onDeviceLost_vf = (info) => {
     // Code
     console.warn("Device Lost Reason:", info.reason, "Message:", info.message);
-    device = null;
-    queue = null;
-    perspectiveProjectionMatrix = null;
-    depthTexture = null;
-    depthTextureView = null;
+    device_vf = null;
+    queue_vf = null;
+    perspectiveProjectionMatrix_vf = null;
+    depthTexture_vf = null;
+    depthTextureView_vf = null;
 
-    fireSystem = null;
-    postProcess = null;
+    fireSystem_vf = null;
+    postProcess_vf = null;
 
-    buffer_groundPosition = null;
-    renderPipeline_ground = null;
-    buffer_groundUniform = null;
-    bindingGroup_groundUniform = null;
+    buffer_groundPosition_vf = null;
+    renderPipeline_ground_vf = null;
+    buffer_groundUniform_vf = null;
+    bindingGroup_groundUniform_vf = null;
 }
 
-const toggleFullScreen = () => {
+const toggleFullScreen_vf = () => {
     //Code
     var fullScreenElement = document.fullscreenElement || document.webkitFullScreenElement ||
                             document.mozFullScreenElement || document.msFullscreenElement || null;
 
     // fullscreen the container, not the canvas, so the HUD stays visible
-    const container = document.getElementById("container");
+    const container = document.getElementById("container_vf");
 
     if(fullScreenElement == null) {
         if(container.requestFullscreen){
@@ -185,8 +185,8 @@ const toggleFullScreen = () => {
             container.msRequestFullscreen();
         }
 
-        //In webGL we initialized bFullScreen here not thinking about async operations
-        // but in WebGPU, considering async cross browser compatibility we will do this in onFullScreenChange event handler
+        //In webGL we initialized bFullScreen_vf here not thinking about async operations
+        // but in WebGPU, considering async cross browser compatibility we will do this in onFullScreenChange_vf event handler
     }
     else {
         if(document.exitFullscreen) {
@@ -202,43 +202,43 @@ const toggleFullScreen = () => {
             document.msExitFullscreen();
         }
 
-        //In webGL we initialized bFullScreen here not thinking about async operations
-        // but in WebGPU, considering async cross browser compatibility we will do this in onFullScreenChange event handler
+        //In webGL we initialized bFullScreen_vf here not thinking about async operations
+        // but in WebGPU, considering async cross browser compatibility we will do this in onFullScreenChange_vf event handler
     }
 }
 
 // Event Handlers
-const onFullScreenChange = () => {
+const onFullScreenChange_vf = () => {
     // Code
     var fullScreenElement = document.fullscreenElement || document.webkitFullScreenElement ||
                             document.mozFullScreenElement || document.msFullscreenElement || null;
 
     if(fullScreenElement != null) {
-        bFullScreen = true;
+        bFullScreen_vf = true;
         console.log("Window is in Fullscreen Mode!");
     }
     else {
-        bFullScreen = false;
+        bFullScreen_vf = false;
         console.log("Window is in Normal Mode!");
     }
 
     // Resize the canvas to fit the window
-    resize();
+    resize_vf();
 }
 
 // Initialize
-const initialize = async () => {
+const initialize_vf = async () => {
     // Code!
 
     // Get Queue from Device
     // Remember: getting queue from device is always synchronous
-    queue = device.queue;
+    queue_vf = device_vf.queue;
 
     console.log("WebGPU Queue Obtained Successfully!!..");
 
     // Get WebGPU context from canvas element
-    context = canvas.getContext("webgpu");
-    if(!context){
+    context_vf = canvas_vf.getContext("webgpu");
+    if(!context_vf){
         console.log("Failed to get WebGPU Context!");
         throw Error("Failed to get WebGPU Context!");
     }
@@ -247,44 +247,44 @@ const initialize = async () => {
     }
 
     // Get preferred canvas format
-    canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+    canvasFormat_vf = navigator.gpu.getPreferredCanvasFormat();
 
     //configure the canvas by using obtained format to become functionable and suit our needs
     const canvasConfiguration = {
-        device: device,
-        format: canvasFormat,
+        device: device_vf,
+        format: canvasFormat_vf,
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
         alphaMode: "opaque"
     };
-    context.configure(canvasConfiguration);
-    console.log("WebGPU Context Configured with Format:", canvasFormat);
+    context_vf.configure(canvasConfiguration);
+    console.log("WebGPU Context Configured with Format:", canvasFormat_vf);
 
     // Post Processing: HDR target, bloom, tone mapping
-    postProcess = new HDRPostProcess(device, canvasFormat);
+    postProcess_vf = new HDRPostProcess_vf(device_vf, canvasFormat_vf);
 
     // Fire System: scene renders into HDR, depth32float so fire can read scene depth
-    fireSystem = new FireSystem(device, { colorFormat: HDR_FORMAT, depthFormat: "depth32float" });
-    fireSystem.initialize();
+    fireSystem_vf = new FireSystem_vf(device_vf, { colorFormat: HDR_FORMAT_vf, depthFormat: "depth32float" });
+    fireSystem_vf.initialize();
 
     // A single large fire at the origin (call addFire again for more, up to 8)
-    fireSystem.addFire({ position: [ 0.0, 0.0,  0.0], radius: 2.2, height: 6.0, intensity: 1.0 });
+    fireSystem_vf.addFire({ position: [ 0.0, 0.0,  0.0], radius: 2.2, height: 6.0, intensity: 1.0 });
 
     // Ground: opaque, drawn before the fire
-    initializeGround();
+    initializeGround_vf();
 
     // initialize perspective projection matrix to identity
-    perspectiveProjectionMatrix = mat4.create();
+    perspectiveProjectionMatrix_vf = mat4.create();
 }
 
 // Ground Plane: muddy rubble lit by the flickering fires, fading into night fog
-const initializeGround = () => {
+const initializeGround_vf = () => {
     // Code!
     const groundUniformsStruct = `
         struct GroundUniforms {
             viewProjMatrix: mat4x4<f32>,
             cameraPos: vec4<f32>,                       // xyz, w = light count
-            lightPos: array<vec4<f32>, ${MAX_LIGHTS}>,
-            lightColor: array<vec4<f32>, ${MAX_LIGHTS}>,
+            lightPos: array<vec4<f32>, ${MAX_LIGHTS_vf}>,
+            lightColor: array<vec4<f32>, ${MAX_LIGHTS_vf}>,
         };
 
         struct VertexOutput {
@@ -342,14 +342,14 @@ const initializeGround = () => {
 
             // night fog
             let fog = 1.0 - exp(-length(p - groundUniforms.cameraPos.xyz) * 0.025);
-            color = mix(color, vec3<f32>(${SKY_COLOR.r}, ${SKY_COLOR.g}, ${SKY_COLOR.b}), fog);
+            color = mix(color, vec3<f32>(${SKY_COLOR_vf.r}, ${SKY_COLOR_vf.g}, ${SKY_COLOR_vf.b}), fog);
 
             return vec4<f32>(color, 1.0);
         }
     `;
 
-    const vertexShaderModule = device.createShaderModule({ code: vertexShaderSourceCode });
-    const fragmentShaderModule = device.createShaderModule({ code: fragmentShaderSourceCode });
+    const vertexShaderModule = device_vf.createShaderModule({ code: vertexShaderSourceCode });
+    const fragmentShaderModule = device_vf.createShaderModule({ code: fragmentShaderSourceCode });
     if(!vertexShaderModule || !fragmentShaderModule){
         console.log("Failed to create Ground Shader Modules!");
         throw Error("Failed to create Ground Shader Modules!");
@@ -359,7 +359,7 @@ const initializeGround = () => {
     }
 
     // Ground quad at y = 0, CCW when seen from above
-    const s = GROUND_HALF_SIZE;
+    const s = GROUND_HALF_SIZE_vf;
     const vertex_position = new Float32Array([
         -s, 0.0,  s, 1.0,
          s, 0.0,  s, 1.0,
@@ -371,31 +371,31 @@ const initializeGround = () => {
     ]);
 
     // Create Position Buffer //! GPUBuffer
-    buffer_groundPosition = device.createBuffer({
+    buffer_groundPosition_vf = device_vf.createBuffer({
         size: vertex_position.byteLength,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
-    if(!buffer_groundPosition){
+    if(!buffer_groundPosition_vf){
         console.log("Failed to create Ground Position Buffer!");
         throw Error("Failed to create Ground Position Buffer!");
     }
-    queue.writeBuffer(buffer_groundPosition, 0, vertex_position, 0, vertex_position.length);
+    queue_vf.writeBuffer(buffer_groundPosition_vf, 0, vertex_position, 0, vertex_position.length);
 
     // Uniform Plumbing!
-    const bindGroupLayout = createBindGroupLayoutUniform(0, GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, "uniform");
+    const bindGroupLayout = createBindGroupLayoutUniform_vf(0, GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, "uniform");
 
-    const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [bindGroupLayout] });
+    const pipelineLayout = device_vf.createPipelineLayout({ bindGroupLayouts: [bindGroupLayout] });
     if(!pipelineLayout){
         console.log("Failed to create Ground Pipeline Layout!");
         throw Error("Failed to create Ground Pipeline Layout!");
     }
 
-    const groundUniformSize = GROUND_UNIFORM_FLOATS * 4; // 84 floats * 4 bytes = 336 bytes
-    buffer_groundUniform = createUniformBuffer(groundUniformSize, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
-    bindingGroup_groundUniform = createBindGroupForUniform(buffer_groundUniform, 0, groundUniformSize, 0, bindGroupLayout);
+    const groundUniformSize = GROUND_UNIFORM_FLOATS_vf * 4; // 84 floats * 4 bytes = 336 bytes
+    buffer_groundUniform_vf = createUniformBuffer_vf(groundUniformSize, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+    bindingGroup_groundUniform_vf = createBindGroupForUniform_vf(buffer_groundUniform_vf, 0, groundUniformSize, 0, bindGroupLayout);
 
     // create render pipeline from descriptor //! GPURenderPipeline
-    renderPipeline_ground = device.createRenderPipeline({
+    renderPipeline_ground_vf = device_vf.createRenderPipeline({
         layout: pipelineLayout,
         vertex: {
             module: vertexShaderModule,
@@ -409,7 +409,7 @@ const initializeGround = () => {
         fragment: {
             module: fragmentShaderModule,
             entryPoint: "main",
-            targets: [{ format: HDR_FORMAT }], // opaque, no blending
+            targets: [{ format: HDR_FORMAT_vf }], // opaque, no blending
         },
         primitive: {
             frontFace: "ccw",
@@ -422,7 +422,7 @@ const initializeGround = () => {
             depthCompare: "less",
         },
     });
-    if(!renderPipeline_ground){
+    if(!renderPipeline_ground_vf){
         console.log("Failed to create Ground Render Pipeline!");
         throw Error("Failed to create Ground Render Pipeline!");
     }
@@ -432,7 +432,7 @@ const initializeGround = () => {
 }
 
 // UDF
-const createBindGroupLayoutUniform = (_bindingIndex, _shaderStageVisibility, _uniformType) => {
+const createBindGroupLayoutUniform_vf = (_bindingIndex, _shaderStageVisibility, _uniformType) => {
     // Uniform Plumbing!
     // create bind group layout entry for mvp uniform buffer //! GPUBindGroupLayoutEntry
     const bindGroupLayoutEntry = {
@@ -449,7 +449,7 @@ const createBindGroupLayoutUniform = (_bindingIndex, _shaderStageVisibility, _un
     };
 
     // create bind group layout from descriptor //! GPUBindGroupLayout
-    const bindGroupLayout = device.createBindGroupLayout(bindGroupLayoutDescriptor);
+    const bindGroupLayout = device_vf.createBindGroupLayout(bindGroupLayoutDescriptor);
     if(!bindGroupLayout){
         console.log("Failed to create Bind Group Layout!");
         throw Error("Failed to create Bind Group Layout!");
@@ -461,7 +461,7 @@ const createBindGroupLayoutUniform = (_bindingIndex, _shaderStageVisibility, _un
     return bindGroupLayout;
 }
 
-const createUniformBuffer = (_uniformBufferSize, _uniformBufferUsage) => {
+const createUniformBuffer_vf = (_uniformBufferSize, _uniformBufferUsage) => {
     // create uniform buffer descriptor //! GPUBufferDescriptor
     const bufferDescriptor = {
         size: _uniformBufferSize,
@@ -469,7 +469,7 @@ const createUniformBuffer = (_uniformBufferSize, _uniformBufferUsage) => {
     };
 
     // create uniform buffer from descriptor //! GPUBuffer
-    const uniformBuffer = device.createBuffer(bufferDescriptor);
+    const uniformBuffer = device_vf.createBuffer(bufferDescriptor);
     if(!uniformBuffer){
         console.log("Failed to create Uniform Buffer!");
         throw Error("Failed to create Uniform Buffer!");
@@ -481,7 +481,7 @@ const createUniformBuffer = (_uniformBufferSize, _uniformBufferUsage) => {
     return uniformBuffer;
 }
 
-const createBindGroupForUniform = (_uniformBuffer, _uniformBufferOffset, _uniformBufferSize, _bindingIndex, _bindGroupLayout) => {
+const createBindGroupForUniform_vf = (_uniformBuffer, _uniformBufferOffset, _uniformBufferSize, _bindingIndex, _bindGroupLayout) => {
     // create buffer binding for mvp uniform buffer //! GPUBufferBinding
     const bufferBinding = {
         buffer: _uniformBuffer,
@@ -502,7 +502,7 @@ const createBindGroupForUniform = (_uniformBuffer, _uniformBufferOffset, _unifor
     };
 
     // create bind group from descriptor //! GPUBindGroup
-    const bindGroup = device.createBindGroup(bindGroupDescriptor);
+    const bindGroup = device_vf.createBindGroup(bindGroupDescriptor);
     if(!bindGroup){
         console.log("Failed to create Bind Group!");
         throw Error("Failed to create Bind Group!");
@@ -515,7 +515,7 @@ const createBindGroupForUniform = (_uniformBuffer, _uniformBufferOffset, _unifor
 }
 
 // WebGPU clip space depth is [0, 1] (gl-matrix 2.3's mat4.perspective is OpenGL's [-1, 1])
-const perspectiveZO = (out, fovy, aspect, near, far) => {
+const perspectiveZO_vf = (out, fovy, aspect, near, far) => {
     const f = 1.0 / Math.tan(fovy / 2.0);
     out.fill(0);
     out[0] = f / aspect;
@@ -526,90 +526,90 @@ const perspectiveZO = (out, fovy, aspect, near, far) => {
     return out;
 }
 
-const resize = () => {
+const resize_vf = () => {
     // window may fire resize before initialize() has finished
-    if(perspectiveProjectionMatrix === null) {
+    if(perspectiveProjectionMatrix_vf === null) {
         return;
     }
 
-    if(bFullScreen === true) {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
+    if(bFullScreen_vf === true) {
+        canvas_vf.width = window.innerWidth;
+        canvas_vf.height = window.innerHeight;
     }
     else {
-        canvas.width = canvasOriginalWidth;
-        canvas.height = canvasOriginalHeight;
+        canvas_vf.width = canvasOriginalWidth_vf;
+        canvas_vf.height = canvasOriginalHeight_vf;
     }
 
-    if(device !== null) {
-        if(depthTexture !== null) {
-            depthTexture.destroy();
-            depthTexture = null;
+    if(device_vf !== null) {
+        if(depthTexture_vf !== null) {
+            depthTexture_vf.destroy();
+            depthTexture_vf = null;
         }
 
         // Depth Texture: also sampled by the fire to stop rays at opaque geometry
         const depthTextureDescriptor = {
-            size: [canvas.width, canvas.height],
+            size: [canvas_vf.width, canvas_vf.height],
             dimension: "2d",
             format: "depth32float",
             usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
         };
 
-        depthTexture = device.createTexture(depthTextureDescriptor);
-        if(!depthTexture){
+        depthTexture_vf = device_vf.createTexture(depthTextureDescriptor);
+        if(!depthTexture_vf){
             console.log("Failed to create Depth Texture!");
             throw Error("Failed to create Depth Texture!");
         }
-        depthTextureView = depthTexture.createView();
+        depthTextureView_vf = depthTexture_vf.createView();
 
-        fireSystem.setDepthTexture(depthTexture);
-        postProcess.resize(canvas.width, canvas.height);
+        fireSystem_vf.setDepthTexture(depthTexture_vf);
+        postProcess_vf.resize(canvas_vf.width, canvas_vf.height);
     }
 
     // Update Perspective Projection Matrix
-    const aspectRatio = parseFloat(canvas.width) / parseFloat(canvas.height);
-    perspectiveZO(perspectiveProjectionMatrix, degToRad(45.0), aspectRatio, 0.1, 300.0);
+    const aspectRatio = parseFloat(canvas_vf.width) / parseFloat(canvas_vf.height);
+    perspectiveZO_vf(perspectiveProjectionMatrix_vf, degToRad_vf(45.0), aspectRatio, 0.1, 300.0);
 }
 
-const display = () => {
+const display_vf = () => {
     //Code
     // Device maybe lost, initialize maybe not done
-    if(device === null){
+    if(device_vf === null){
         return;
     }
 
     // Transformations
     // Orbit camera view matrix, looking at the camera target
     const viewMatrix = mat4.create();
-    mat4.translate(viewMatrix, viewMatrix, [0.0, 0.0, -cameraDistance]);
-    mat4.rotateX(viewMatrix, viewMatrix, degToRad(cameraPitch));
-    mat4.rotateY(viewMatrix, viewMatrix, degToRad(cameraYaw));
-    mat4.translate(viewMatrix, viewMatrix, CAMERA_DEFAULTS.target.map(v => -v));
+    mat4.translate(viewMatrix, viewMatrix, [0.0, 0.0, -cameraDistance_vf]);
+    mat4.rotateX(viewMatrix, viewMatrix, degToRad_vf(cameraPitch_vf));
+    mat4.rotateY(viewMatrix, viewMatrix, degToRad_vf(cameraYaw_vf));
+    mat4.translate(viewMatrix, viewMatrix, CAMERA_DEFAULTS_vf.target.map(v => -v));
 
     const viewProjMatrix = mat4.create();
-    mat4.multiply(viewProjMatrix, perspectiveProjectionMatrix, viewMatrix);
+    mat4.multiply(viewProjMatrix, perspectiveProjectionMatrix_vf, viewMatrix);
 
     const inverseViewMatrix = mat4.create();
     mat4.invert(inverseViewMatrix, viewMatrix);
     const cameraPosition = [inverseViewMatrix[12], inverseViewMatrix[13], inverseViewMatrix[14]];
 
     // Fire: animation, uniforms
-    fireSystem.update(elapsedTime, viewMatrix, perspectiveProjectionMatrix);
+    fireSystem_vf.update(elapsedTime_vf, viewMatrix, perspectiveProjectionMatrix_vf);
 
     // Ground Uniforms: lit by the fire lights
-    const lights = fireSystem.getLights().slice(0, MAX_LIGHTS);
-    groundUniformData.fill(0);
-    groundUniformData.set(viewProjMatrix, 0);
-    groundUniformData.set([...cameraPosition, lights.length], 16);
+    const lights = fireSystem_vf.getLights().slice(0, MAX_LIGHTS_vf);
+    groundUniformData_vf.fill(0);
+    groundUniformData_vf.set(viewProjMatrix, 0);
+    groundUniformData_vf.set([...cameraPosition, lights.length], 16);
     lights.forEach((light, i) => {
-        groundUniformData.set(light.position, 20 + i * 4);
-        groundUniformData.set(light.color, 20 + MAX_LIGHTS * 4 + i * 4);
+        groundUniformData_vf.set(light.position, 20 + i * 4);
+        groundUniformData_vf.set(light.color, 20 + MAX_LIGHTS_vf * 4 + i * 4);
     });
-    queue.writeBuffer(buffer_groundUniform, 0, groundUniformData, 0, groundUniformData.length);
+    queue_vf.writeBuffer(buffer_groundUniform_vf, 0, groundUniformData_vf, 0, groundUniformData_vf.length);
 
     // Get Command Encoder from Device, due to async nature of WebGPU,
     // we will get command encoder in display function, not in initialize function
-    const commandEncoder = device.createCommandEncoder();
+    const commandEncoder = device_vf.createCommandEncoder();
     if(!commandEncoder){
         console.log("Failed to get Command Encoder!");
         throw Error("Failed to get Command Encoder!");
@@ -618,144 +618,144 @@ const display = () => {
     // 1. Opaque Pass: scene into HDR target, writes depth
     const opaquePassEncoder = commandEncoder.beginRenderPass({
         colorAttachments: [{
-            view: postProcess.sceneView,
-            clearValue: SKY_COLOR,
+            view: postProcess_vf.sceneView,
+            clearValue: SKY_COLOR_vf,
             loadOp: "clear",
             storeOp: "store",
         }],
         depthStencilAttachment: {
-            view: depthTextureView,
+            view: depthTextureView_vf,
             depthClearValue: 1.0,
             depthLoadOp: "clear",
             depthStoreOp: "store",
         },
     });
-    opaquePassEncoder.setViewport(0, 0, canvas.width, canvas.height, 0, 1);
-    opaquePassEncoder.setScissorRect(0, 0, canvas.width, canvas.height);
+    opaquePassEncoder.setViewport(0, 0, canvas_vf.width, canvas_vf.height, 0, 1);
+    opaquePassEncoder.setScissorRect(0, 0, canvas_vf.width, canvas_vf.height);
 
-    opaquePassEncoder.setPipeline(renderPipeline_ground);
-    opaquePassEncoder.setVertexBuffer(0, buffer_groundPosition);
-    opaquePassEncoder.setBindGroup(0, bindingGroup_groundUniform);
+    opaquePassEncoder.setPipeline(renderPipeline_ground_vf);
+    opaquePassEncoder.setVertexBuffer(0, buffer_groundPosition_vf);
+    opaquePassEncoder.setBindGroup(0, bindingGroup_groundUniform_vf);
     opaquePassEncoder.draw(6);
     opaquePassEncoder.end();
 
     // 2. Transparent Pass: ray march the fire over the scene; depth is read only so the fire can also sample it
     const transparentPassEncoder = commandEncoder.beginRenderPass({
         colorAttachments: [{
-            view: postProcess.sceneView,
+            view: postProcess_vf.sceneView,
             loadOp: "load",
             storeOp: "store",
         }],
         depthStencilAttachment: {
-            view: depthTextureView,
+            view: depthTextureView_vf,
             depthReadOnly: true,
         },
     });
-    transparentPassEncoder.setViewport(0, 0, canvas.width, canvas.height, 0, 1);
-    transparentPassEncoder.setScissorRect(0, 0, canvas.width, canvas.height);
-    fireSystem.draw(transparentPassEncoder);
+    transparentPassEncoder.setViewport(0, 0, canvas_vf.width, canvas_vf.height, 0, 1);
+    transparentPassEncoder.setScissorRect(0, 0, canvas_vf.width, canvas_vf.height);
+    fireSystem_vf.draw(transparentPassEncoder);
     transparentPassEncoder.end();
 
     // 3. Post Processing: bloom + tone mapping into the canvas
-    postProcess.render(commandEncoder, context.getCurrentTexture().createView());
+    postProcess_vf.render(commandEncoder, context_vf.getCurrentTexture().createView());
 
     // Finish Command Encoder and submit Command Buffer to Queue for execution
-    queue.submit([commandEncoder.finish()]);
+    queue_vf.submit([commandEncoder.finish()]);
 
     // Update Animation
-    update();
+    update_vf();
 
     // Animation Loop
-    animationFrameId = requestAnimationFrame(display);
+    animationFrameId_vf = requestAnimationFrame_vf(display_vf);
 }
 
-const update = () =>{
+const update_vf = () =>{
     // Code!
-    elapsedTime = (performance.now() - startTime) / 1000.0;
+    elapsedTime_vf = (performance.now() - startTime_vf) / 1000.0;
 }
 
-const uninitialize = () => {
+const uninitialize_vf = () => {
     // Code!
     // Use Animation Frame Id to cancel rendering if needed in background processing!
-    if(animationFrameId){
-        cancelAnimationFrame(animationFrameId);
-        animationFrameId = null;
+    if(animationFrameId_vf){
+        cancelAnimationFrame_vf(animationFrameId_vf);
+        animationFrameId_vf = null;
     }
 
     // Cleanup Modules
-    if(fireSystem){
-        fireSystem.destroy();
-        fireSystem = null;
+    if(fireSystem_vf){
+        fireSystem_vf.destroy();
+        fireSystem_vf = null;
     }
 
-    if(postProcess){
-        postProcess.destroy();
-        postProcess = null;
+    if(postProcess_vf){
+        postProcess_vf.destroy();
+        postProcess_vf = null;
     }
 
-    if(depthTexture){
-        depthTexture.destroy();
-        depthTexture = null;
-        depthTextureView = null;
+    if(depthTexture_vf){
+        depthTexture_vf.destroy();
+        depthTexture_vf = null;
+        depthTextureView_vf = null;
     }
 
     // Cleanup Resources
-    if(context){
-        context.unconfigure();
-        context = null;
+    if(context_vf){
+        context_vf.unconfigure();
+        context_vf = null;
     }
 
     // Cleanup Device
-    if(device){
-        device.destroy();
-        device = null;
-        queue = null;
-        buffer_groundPosition = null;
-        renderPipeline_ground = null;
-        buffer_groundUniform = null;
-        bindingGroup_groundUniform = null;
+    if(device_vf){
+        device_vf.destroy();
+        device_vf = null;
+        queue_vf = null;
+        buffer_groundPosition_vf = null;
+        renderPipeline_ground_vf = null;
+        buffer_groundUniform_vf = null;
+        bindingGroup_groundUniform_vf = null;
     }
 
-    perspectiveProjectionMatrix = null;
+    perspectiveProjectionMatrix_vf = null;
 
     console.log("WebGPU Resources Uninitialized!");
 }
 
-const onKeyDown = (event) => {
+const onKeyDown_vf = (event) => {
     // Code!
-    if(!fireSystem || !postProcess) {
+    if(!fireSystem_vf || !postProcess_vf) {
         return;
     }
-    const fireParams = fireSystem.params;
-    const postParams = postProcess.params;
+    const fireParams = fireSystem_vf.params;
+    const postParams = postProcess_vf.params;
 
     switch(event.key) {
 
         case "Escape":
-            uninitialize();
+            uninitialize_vf();
             window.close(); // this may not work in all browsers
             return;
 
         case "f":
         case "F":
-            toggleFullScreen();
+            toggleFullScreen_vf();
             break;
 
         // Fire Controls
         case "ArrowUp":
-            fireParams.magnitude = clamp(fireParams.magnitude + 0.1, 0.0, 3.0);
+            fireParams.magnitude = clamp_vf(fireParams.magnitude + 0.1, 0.0, 3.0);
             break;
 
         case "ArrowDown":
-            fireParams.magnitude = clamp(fireParams.magnitude - 0.1, 0.0, 3.0);
+            fireParams.magnitude = clamp_vf(fireParams.magnitude - 0.1, 0.0, 3.0);
             break;
 
         case "ArrowRight":
-            fireParams.windStrength = clamp(fireParams.windStrength + 0.2, 0.0, 4.0);
+            fireParams.windStrength = clamp_vf(fireParams.windStrength + 0.2, 0.0, 4.0);
             break;
 
         case "ArrowLeft":
-            fireParams.windStrength = clamp(fireParams.windStrength - 0.2, 0.0, 4.0);
+            fireParams.windStrength = clamp_vf(fireParams.windStrength - 0.2, 0.0, 4.0);
             break;
 
         case "1":
@@ -772,12 +772,12 @@ const onKeyDown = (event) => {
 
         case "+":
         case "=":
-            fireParams.intensity = clamp(fireParams.intensity + 0.1, 0.1, 3.0);
+            fireParams.intensity = clamp_vf(fireParams.intensity + 0.1, 0.1, 3.0);
             break;
 
         case "-":
         case "_":
-            fireParams.intensity = clamp(fireParams.intensity - 0.1, 0.1, 3.0);
+            fireParams.intensity = clamp_vf(fireParams.intensity - 0.1, 0.1, 3.0);
             break;
 
         case "b":
@@ -787,11 +787,11 @@ const onKeyDown = (event) => {
 
         case "r":
         case "R":
-            fireSystem.params = { ...FireSystem.DEFAULTS };
-            postProcess.params = { ...HDRPostProcess.DEFAULTS };
-            cameraYaw = CAMERA_DEFAULTS.yaw;
-            cameraPitch = CAMERA_DEFAULTS.pitch;
-            cameraDistance = CAMERA_DEFAULTS.distance;
+            fireSystem_vf.params = { ...FireSystem_vf.DEFAULTS };
+            postProcess_vf.params = { ...HDRPostProcess_vf.DEFAULTS };
+            cameraYaw_vf = CAMERA_DEFAULTS_vf.yaw;
+            cameraPitch_vf = CAMERA_DEFAULTS_vf.pitch;
+            cameraDistance_vf = CAMERA_DEFAULTS_vf.distance;
             break;
 
         default:
@@ -803,63 +803,63 @@ const onKeyDown = (event) => {
         event.preventDefault();
     }
 
-    updateHud();
+    updateHud_vf();
 }
 
-const onMouseClick = (event) => {
+const onMouseClick_vf = (event) => {
     // Code!
 }
 
 // Orbit Camera
-const onMouseDown = (event) => {
+const onMouseDown_vf = (event) => {
     // Code!
-    bMouseDragging = true;
-    lastMouseX = event.clientX;
-    lastMouseY = event.clientY;
+    bMouseDragging_vf = true;
+    lastMouseX_vf = event.clientX;
+    lastMouseY_vf = event.clientY;
 }
 
-const onMouseMove = (event) => {
+const onMouseMove_vf = (event) => {
     // Code!
-    if(!bMouseDragging) {
+    if(!bMouseDragging_vf) {
         return;
     }
 
-    cameraYaw += (event.clientX - lastMouseX) * 0.4;
-    cameraPitch += (event.clientY - lastMouseY) * 0.3;
-    clampCamera();
-    lastMouseX = event.clientX;
-    lastMouseY = event.clientY;
+    cameraYaw_vf += (event.clientX - lastMouseX_vf) * 0.4;
+    cameraPitch_vf += (event.clientY - lastMouseY_vf) * 0.3;
+    clampCamera_vf();
+    lastMouseX_vf = event.clientX;
+    lastMouseY_vf = event.clientY;
 }
 
-const onMouseUp = (event) => {
+const onMouseUp_vf = (event) => {
     // Code!
-    bMouseDragging = false;
+    bMouseDragging_vf = false;
 }
 
-const onMouseWheel = (event) => {
+const onMouseWheel_vf = (event) => {
     // Code!
     event.preventDefault(); // don't scroll the page
-    cameraDistance = clamp(cameraDistance * (event.deltaY > 0 ? 1.1 : 0.9), 4.0, 80.0);
-    clampCamera(); // zooming out at a low angle would sink the camera into the ground
+    cameraDistance_vf = clamp_vf(cameraDistance_vf * (event.deltaY > 0 ? 1.1 : 0.9), 4.0, 80.0);
+    clampCamera_vf(); // zooming out at a low angle would sink the camera into the ground
 }
 
 // Keep the camera above the ground at every zoom distance
-const clampCamera = () => {
+const clampCamera_vf = () => {
     // Code!
-    const sinLowest = (CAMERA_MIN_HEIGHT - CAMERA_DEFAULTS.target[1]) / cameraDistance;
+    const sinLowest = (CAMERA_MIN_HEIGHT_vf - CAMERA_DEFAULTS_vf.target[1]) / cameraDistance_vf;
     const lowestPitch = Math.asin(Math.max(sinLowest, -1.0)) * 180.0 / Math.PI;
-    cameraPitch = clamp(cameraPitch, Math.max(lowestPitch, -30.0), 85.0);
+    cameraPitch_vf = clamp_vf(cameraPitch_vf, Math.max(lowestPitch, -30.0), 85.0);
 }
 
 // On-screen parameter display (HTML overlay)
-const updateHud = () => {
+const updateHud_vf = () => {
     // Code!
-    const hud = document.getElementById("hud");
-    if(!hud || !fireSystem || !postProcess) {
+    const hud = document.getElementById("hud_vf");
+    if(!hud || !fireSystem_vf || !postProcess_vf) {
         return;
     }
-    const fireParams = fireSystem.params;
-    const postParams = postProcess.params;
+    const fireParams = fireSystem_vf.params;
+    const postParams = postProcess_vf.params;
 
     hud.textContent =
         `Wildness  [Up/Dn]  : ${fireParams.magnitude.toFixed(1)}\n` +
@@ -870,10 +870,10 @@ const updateHud = () => {
         `Reset [R]  Fullscreen [F]  Orbit: drag / wheel`;
 }
 
-const clamp = (value, minValue, maxValue) => {
+const clamp_vf = (value, minValue, maxValue) => {
     return Math.min(Math.max(value, minValue), maxValue);
 }
 
-const degToRad = (degrees) => {
+const degToRad_vf = (degrees) => {
     return degrees * Math.PI / 180.0;
 }
